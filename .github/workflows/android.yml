@@ -39,16 +39,16 @@ jobs:
 
     steps:
       - name: Depoyu indir
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: JDK 17 kur
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle Wrapper ve cache kur
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "wrapper"
           cache-disabled: false
@@ -61,17 +61,27 @@ jobs:
 
       - name: Debug APK derle
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --stacktrace --no-daemon
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-debug.log
 
       - name: Debug APK dosyasını Artifact olarak yükle
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sycord-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Hata durumunda Gradle günlüğünü yükle
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sycord-debug-build-log
+          path: gradle-debug.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Debug derleme özeti
         if: always()
@@ -81,6 +91,17 @@ jobs:
             echo "- Durum: \`${{ job.status }}\`"
             echo "- Branch: \`${{ github.ref_name }}\`"
             echo "- Commit: \`${{ github.sha }}\`"
+            if [ "${{ job.status }}" = "failure" ] && [ -f gradle-debug.log ]; then
+              echo ""
+              echo "<details><summary>Tespit edilen Gradle hata satırları</summary>"
+              echo ""
+              echo '```text'
+              grep -nE "^e: |FAILURE:|What went wrong:|Execution failed|Could not |AAPT|ERROR:|Caused by:" gradle-debug.log | head -n 60 || true
+              echo "--- Son 40 satır ---"
+              tail -n 40 gradle-debug.log
+              echo '```'
+              echo "</details>"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   build-release:
@@ -91,16 +112,16 @@ jobs:
 
     steps:
       - name: Depoyu indir
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: JDK 17 kur
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle Wrapper ve cache kur
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "wrapper"
           cache-disabled: false
@@ -148,8 +169,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --stacktrace --no-daemon
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tee gradle-release.log
 
       - name: Geçici keystore dosyasını temizle
         if: always()
@@ -157,12 +179,21 @@ jobs:
 
       - name: Release APK dosyasını Artifact olarak yükle
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.signing.outputs.signed == 'true' && 'sycord-release-signed-apk' || 'sycord-release-unsigned-apk' }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Hata durumunda Release Gradle günlüğünü yükle
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sycord-release-build-log
+          path: gradle-release.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Release derleme özeti
         if: always()
@@ -171,4 +202,15 @@ jobs:
             echo "### SyCord Release APK Özeti"
             echo "- Durum: \`${{ job.status }}\`"
             echo "- İmzalı: \`${{ steps.signing.outputs.signed || 'false' }}\`"
+            if [ "${{ job.status }}" = "failure" ] && [ -f gradle-release.log ]; then
+              echo ""
+              echo "<details><summary>Tespit edilen Release Gradle hata satırları</summary>"
+              echo ""
+              echo '```text'
+              grep -nE "^e: |FAILURE:|What went wrong:|Execution failed|Could not |AAPT|ERROR:|Caused by:" gradle-release.log | head -n 60 || true
+              echo "--- Son 40 satır ---"
+              tail -n 40 gradle-release.log
+              echo '```'
+              echo "</details>"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
