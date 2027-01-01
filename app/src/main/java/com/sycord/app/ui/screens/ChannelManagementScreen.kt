@@ -151,7 +151,8 @@ fun ChannelManagementScreen(
         }
     }
 
-    if (renameTarget != null) {
+    val activeRenameTarget = renameTarget
+    if (activeRenameTarget != null) {
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text("Kanal Adını Değiştir") },
@@ -160,7 +161,7 @@ fun ChannelManagementScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.renameChannel(renameTarget!.id, renameValue)
+                    viewModel.renameChannel(activeRenameTarget.id, renameValue)
                     renameTarget = null
                 }) { Text("Kaydet", color = SyCordPrimary) }
             },
@@ -170,7 +171,8 @@ fun ChannelManagementScreen(
         )
     }
 
-    if (permTarget != null) {
+    val activePermTarget = permTarget
+    if (activePermTarget != null) {
         AlertDialog(
             onDismissRequest = { permTarget = null },
             title = { Text("Kanal İzni Düzenle") },
@@ -183,7 +185,7 @@ fun ChannelManagementScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.updateChannelPermission(permTarget!.id, permRoleId.trim(), 0, permAllow.trim(), permDeny.trim())
+                    viewModel.updateChannelPermission(activePermTarget.id, permRoleId.trim(), 0, permAllow.trim(), permDeny.trim())
                     permTarget = null
                 }) { Text("Uygula", color = SyCordPrimary) }
             },

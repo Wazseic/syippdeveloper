@@ -213,7 +213,8 @@ fun ChatScreen(
         }
     }
 
-    if (editingMessage != null) {
+    val activeMessage = editingMessage
+    if (activeMessage != null) {
         AlertDialog(
             onDismissRequest = { editingMessage = null },
             title = { Text("Mesajı Düzenle") },
@@ -227,7 +228,7 @@ fun ChatScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.editMessage(editingMessage!.id, editDraft)
+                        viewModel.editMessage(activeMessage.id, editDraft)
                         editingMessage = null
                     }
                 ) {
