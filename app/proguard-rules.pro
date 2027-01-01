@@ -1,0 +1,5 @@
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-keep class com.sycord.app.data.model.** { *; }
+-dontwarn okhttp3.**
+-dontwarn retrofit2.**
