@@ -1,5 +1,6 @@
 package com.sycord.app.data.network
 
+import com.google.gson.Gson
 import com.sycord.app.data.security.EncryptedTokenStore
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -7,32 +8,40 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
+private data class UnauthorizedBody(val error: String?)
+
 class NetworkClient(
     private val tokenStore: EncryptedTokenStore,
-    private val onUnauthorized: (() -> Unit)? = null
+    private val onUnauthorized: ((String) -> Unit)? = null
 ) {
+    private val gson = Gson()
     private var cachedBaseUrl: String? = null
     private var cachedService: SyCordApiService? = null
 
-    fun createOkHttpClient(): OkHttpClient {
+    private fun buildClient(notifyUnauthorized: Boolean): OkHttpClient {
         val authInterceptor = Interceptor { chain ->
             val request = chain.request()
             val requestBuilder = request.newBuilder()
-                .addHeader("Accept", "application/json")
-            val apiKey = tokenStore.getApiKey()
+                .header("Accept", "application/json")
+            val apiKey = tokenStore.getApiKey().trim()
             if (apiKey.isNotBlank()) {
-                requestBuilder.addHeader("x-api-key", apiKey)
+                requestBuilder.header("x-api-key", apiKey)
             }
             val jwt = tokenStore.getJwtToken()
             if (!jwt.isNullOrBlank()) {
-                requestBuilder.addHeader("Authorization", "Bearer $jwt")
+                requestBuilder.header("Authorization", "Bearer $jwt")
             }
 
             val response = chain.proceed(requestBuilder.build())
             val path = request.url.encodedPath
             val isAuthAttempt = path.endsWith("/api/auth/login") || path.endsWith("/api/auth/setup")
-            if (response.code == 401 && !isAuthAttempt && !jwt.isNullOrBlank()) {
-                onUnauthorized?.invoke()
+            val isWsUpgrade = path.endsWith("/ws")
+            if (notifyUnauthorized && response.code == 401 && !isAuthAttempt && !isWsUpgrade && !jwt.isNullOrBlank()) {
+                val serverMessage = runCatching {
+                    val raw = response.peekBody(1024).string()
+                    gson.fromJson(raw, UnauthorizedBody::class.java)?.error
+                }.getOrNull()
+                onUnauthorized?.invoke(serverMessage ?: "Oturum süresi doldu. Lütfen yeniden giriş yapın.")
             }
             response
         }
@@ -44,6 +53,10 @@ class NetworkClient(
             .writeTimeout(25, TimeUnit.SECONDS)
             .build()
     }
+
+    fun createOkHttpClient(): OkHttpClient = buildClient(notifyUnauthorized = true)
+
+    fun createWebSocketOkHttpClient(): OkHttpClient = buildClient(notifyUnauthorized = false)
 
     fun getApiService(): SyCordApiService {
         val rawUrl = tokenStore.getServerUrl().ifBlank { "https://localhost:4000" }

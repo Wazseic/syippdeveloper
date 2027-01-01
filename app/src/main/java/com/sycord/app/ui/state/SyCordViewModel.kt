@@ -71,15 +71,15 @@ data class SyCordUiState(
 
 class SyCordViewModel(private val tokenStore: EncryptedTokenStore) : ViewModel() {
     private val unauthorizedHandled = AtomicBoolean(false)
-    private val networkClient = NetworkClient(tokenStore) {
+    private val networkClient = NetworkClient(tokenStore) { reason ->
         if (unauthorizedHandled.compareAndSet(false, true)) {
             viewModelScope.launch {
-                forceClearSession("Oturum süresi doldu. Lütfen yeniden giriş yapın.")
+                forceClearSession(reason)
             }
         }
     }
     private val repository = SyCordRepository(networkClient)
-    private val wsClient = SyCordWebSocketClient(tokenStore, networkClient.createOkHttpClient())
+    private val wsClient = SyCordWebSocketClient(tokenStore, networkClient.createWebSocketOkHttpClient())
     private val gson = Gson()
 
     private val _uiState = MutableStateFlow(

@@ -57,15 +57,17 @@ class SyCordWebSocketClient(
             return
         }
 
-        val wsScheme = if (serverUrl.startsWith("https://")) "wss://" else "ws://"
-        val withoutScheme = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
+        val wsScheme = if (serverUrl.startsWith("https://", ignoreCase = true)) "wss://" else "ws://"
+        val withoutScheme = serverUrl
+            .replaceFirst(Regex("^https?://", RegexOption.IGNORE_CASE), "")
+            .trimEnd('/')
 
         val requestBuilder = Request.Builder()
             .url("$wsScheme$withoutScheme/ws")
-            .addHeader("Authorization", "Bearer $jwt")
+            .header("Authorization", "Bearer $jwt")
 
         if (apiKey.isNotBlank()) {
-            requestBuilder.addHeader("x-api-key", apiKey)
+            requestBuilder.header("x-api-key", apiKey)
         }
 
         activeSocket = okHttpClient.newWebSocket(requestBuilder.build(), object : WebSocketListener() {
